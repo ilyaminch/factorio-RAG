@@ -2,6 +2,8 @@
 
 A Factorio Wiki chat with cited sources and session memory. Successful question/answer pairs are stored per session; only the latest `HISTORY_TURNS` pairs are passed to RAG. Failed turns are displayed but excluded from model history. Conversations are not saved after the session ends.
 
+The interface uses standard Streamlit widgets: `st.title` for the heading, `st.chat_input` for the question, and `st.chat_message` for both sides of the chat. Each answer can include a `Sources` expander with `st.link_button` links. There are no custom styles or fonts.
+
 ## Run
 
 Build the Qdrant database first, then run from the repository root:
