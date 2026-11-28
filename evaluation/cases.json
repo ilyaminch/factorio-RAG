@@ -1,0 +1,5 @@
+[
+  {"question":"How many iron plates are needed to smelt one steel plate?", "reference":"Five iron plates are needed to smelt one steel plate.", "source":"https://wiki.factorio.com/Steel_plate"},
+  {"question":"What is a transport belt used for?", "reference":"A transport belt moves items from one location to another.", "source":"https://wiki.factorio.com/Transport_belt"},
+  {"history_questions":["What is a steel plate in Factorio?"], "question":"How is it made?", "standalone_question":"How is a steel plate made in Factorio?", "reference":"Steel plates are produced by smelting iron plates in a furnace.", "source":"https://wiki.factorio.com/Steel_plate"}
+]
