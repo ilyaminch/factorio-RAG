@@ -7,6 +7,8 @@ An educational retrieval project for [Factorio Wiki](https://wiki.factorio.com/)
 
 **Implemented:** data collection, preprocessing, E5 embeddings, Qdrant retrieval, cited LLM answers and a Streamlit chat with session memory. Follow-up questions are rewritten using recent dialogue history.
 
+[Live Streamlit app](https://rag.safronspace.ru/) · [Evaluation workbook](analytics/results.xlsx) · [Evaluation instructions](analytics/README.md)
+
 ```mermaid
 flowchart LR
     W[Factorio Wiki] --> P[Data pipeline]
@@ -27,11 +29,13 @@ src/
 └── contracts.py      # Search, history and answer formats
 streamlit-app/        # Chat interface
 deploy/               # Container setup and complete app dependencies
+analytics/            # Ragas evaluation, annotated cases and Excel results
 data/                 # Raw pages, cleaned articles and chunks
 qdrant_db/            # Local vector database
 clear_raw.bat
 clear_processed.bat
 requirements.txt
+requirements-evaluation.txt
 ```
 
 See the [source overview](src/README.md), [data pipeline](src/data_pipeline/README.md) and [database](src/database/README.md). Generated data, the database and virtual environments are excluded from Git.
@@ -69,6 +73,12 @@ $env:MISTRAL_BASE_URL = '<compatible API base URL>'
 ```
 
 For the provider's default endpoint, omit `MISTRAL_BASE_URL`. Variables are read from the process environment; local `.env` files are not loaded automatically. Memory keeps the latest `HISTORY_TURNS` successful turns for follow-up rewriting and answer generation; conversations are not persisted across sessions. See the [chat interface](streamlit-app/README.md) and [retrieval checks](src/database/README.md#retrieval-check).
+
+## Deployment and evaluation
+
+The GitHub Actions workflow deploys Streamlit from `main` using Docker Compose. See [deployment setup](deploy/README.md) for the server configuration and health check.
+
+The [evaluation workbook](analytics/results.xlsx) compares search before and after the item and recipe changes on 20 original and 12 holdout questions at K=4. See the [evaluation guide](analytics/README.md) for metrics and reproduction steps.
 
 ## Cleanup
 

@@ -1,18 +1,21 @@
 """Run the Factorio RAG chain and score answers and retrieval on a gold set."""
 
 import argparse
+import asyncio
 import json
 import os
 from datetime import datetime
 from importlib.metadata import version
 from math import isfinite
 from pathlib import Path
+from time import monotonic, sleep
 
 from src.config import load_settings
 from src.rag.service import answer
 
 ROOT = Path(__file__).resolve().parent
-METRIC_NAMES = ("faithfulness", "answer_relevancy")
+METRIC_NAMES = ("faithfulness", "answer_relevancy", "llm_context_precision_with_reference",
+                "context_recall", "factual_correctness")
 
 
 def retrieval_scores(chunks, gold_ids, k):
@@ -89,16 +92,33 @@ def read_cases(path):
     return cases
 
 
-def collect(cases, retriever, llm, settings):
+def _answer_case(question, history, retriever, llm, settings):
+    for delay in (5, 15, None):
+        result = answer(question, history, retriever, llm, settings)
+        if result["status"] == "ok" or delay is None:
+            return result
+        error = result["error"]
+        message = error.get("message", "").lower()
+        transient = error["code"] == "LLM_TIMEOUT" or (
+            error["code"] == "LLM_ERROR" and any(
+                marker in message for marker in ("connection", "ошибка 5", "code: 5", "code: 429", "лимит")
+            )
+        )
+        if not transient:
+            return result
+        sleep(delay)
+
+
+def collect(cases, retriever, llm, settings, on_row=None):
     rows = []
     for case in cases:
         history = []
         for question in case.get("history_questions", []):
-            result = answer(question, history, retriever, llm, settings)
+            result = _answer_case(question, history, retriever, llm, settings)
             if result["status"] != "ok":
                 raise RuntimeError(f"{case['id']} (history): {result['error']['code']}")
             history.append(dict(question=question, answer=result["answer"], sources=result["sources"]))
-        result = answer(case["question"], history, retriever, llm, settings)
+        result = _answer_case(case["question"], history, retriever, llm, settings)
         if result["status"] != "ok":
             raise RuntimeError(f"{case['id']}: {result['error']['code']}")
         chunks = result["retrieved_chunks"]
@@ -108,15 +128,22 @@ def collect(cases, retriever, llm, settings):
                          retrieved_contexts=[chunk["text"] for chunk in chunks], chunks=chunks,
                          retrieval=retrieval_scores(chunks, case["gold_chunk_ids"], settings["TOP_K"])))
         print(f"Collected {case['id']}: {len(chunks)} chunks", flush=True)
+        if on_row is not None:
+            on_row(rows[-1])
     return rows
 
 
-def score(rows, settings, judge_model, embedding_model):
+def score(run, settings, judge_model, embedding_model, progress_path, workers, requests_per_minute):
+    import httpx
     from langchain_core.embeddings import Embeddings
     from langchain_openai import ChatOpenAI
-    from ragas import EvaluationDataset, RunConfig, evaluate
+    from ragas import RunConfig, SingleTurnSample
+    from ragas.embeddings import LangchainEmbeddingsWrapper
     from ragas.llms import LangchainLLMWrapper
-    from ragas.metrics import AnswerRelevancy, Faithfulness
+    from ragas.metrics import (
+        AnswerRelevancy, Faithfulness, FactualCorrectness,
+        LLMContextPrecisionWithReference, LLMContextRecall,
+    )
 
     class QuestionEmbeddings(Embeddings):
         def embed_documents(self, texts):
@@ -126,23 +153,114 @@ def score(rows, settings, judge_model, embedding_model):
         def embed_query(self, text):
             return self.embed_documents([text])[0]
 
+    judge_options = {}
+    daily_quota_exhausted = False
+    if requests_per_minute:
+        interval = 60 / requests_per_minute
+        next_request = 0.0
+        lock = asyncio.Lock()
+        cooldown_until = 0.0
+
+        async def pace_request(_request):
+            # Pace HTTP requests, including retries and metrics with multiple calls.
+            nonlocal next_request
+            async with lock:
+                while not daily_quota_exhausted and (delay := max(next_request, cooldown_until) - monotonic()) > 0:
+                    await asyncio.sleep(delay)
+                if daily_quota_exhausted:
+                    raise RuntimeError("The judge's daily quota is exhausted.")
+                next_request = monotonic() + interval
+
+        async def respect_rate_limit(response):
+            nonlocal cooldown_until, daily_quota_exhausted
+            if response.status_code == 429:
+                body = (await response.aread()).lower()
+                if b"daily limit reached" in body:
+                    daily_quota_exhausted = True
+                    return
+                try:
+                    wait = max(60, float(response.headers.get("retry-after", "60")))
+                except ValueError:
+                    wait = 60
+                cooldown_until = max(cooldown_until, monotonic() + wait)
+
+        judge_options["http_async_client"] = httpx.AsyncClient(
+            event_hooks={"request": [pace_request], "response": [respect_rate_limit]},
+        )
+
     judge = LangchainLLMWrapper(ChatOpenAI(api_key=settings["MISTRAL_API_KEY"],
                                           model=judge_model, base_url=settings["MISTRAL_BASE_URL"],
-                                          temperature=0, timeout=settings["LLM_TIMEOUT_SECONDS"], max_retries=1))
-    samples = [{key: row[key] for key in ("user_input", "response", "retrieved_contexts")}
-               for row in rows]
-    result = evaluate(EvaluationDataset.from_list(samples), llm=judge, embeddings=QuestionEmbeddings(),
-                      metrics=[Faithfulness(), AnswerRelevancy()],
-                      run_config=RunConfig(max_workers=2, max_retries=2), raise_exceptions=True)
-    for row, scores in zip(rows, result.scores, strict=True):
-        row["ragas"] = {name: float(scores[name]) for name in METRIC_NAMES}
-        if not all(isfinite(value) for value in row["ragas"].values()):
-            raise RuntimeError(f"{row['case']['id']}: Ragas did not return both scores")
+                                          temperature=0, timeout=settings["LLM_TIMEOUT_SECONDS"], max_retries=1,
+                                          **judge_options))
+    rows = run["rows"]
+    versions = {"judge_model": judge_model, "ragas_version": version("ragas")}
+    if progress_path.exists():
+        progress = json.loads(progress_path.read_text(encoding="utf-8"))
+        if any(progress.get(k) != run[k] for k in ("created_at", "generation_model", "embedding_model")) or any(
+            progress.get(k) != value for k, value in versions.items()
+        ):
+            raise ValueError("Scoring checkpoint belongs to a different run. Use a new output path.")
+        for row, previous in zip(rows, progress["rows"], strict=True):
+            if row["case"] != previous["case"] or row["response"] != previous["response"]:
+                raise ValueError("Scoring checkpoint does not match the captured answers.")
+            if "ragas" in previous and set(previous["ragas"]) <= set(METRIC_NAMES):
+                row["ragas"] = previous["ragas"]
+    run.update(versions)
+
+    metrics = [Faithfulness(llm=judge),
+               AnswerRelevancy(llm=judge, embeddings=LangchainEmbeddingsWrapper(QuestionEmbeddings())),
+               LLMContextPrecisionWithReference(llm=judge), LLMContextRecall(llm=judge),
+               FactualCorrectness(llm=judge)]
+    config = RunConfig(timeout=600, max_workers=workers, max_retries=2)
+    for metric in metrics:
+        metric.init(config)
+    samples = [SingleTurnSample(**{key: row[key] for key in
+               ("user_input", "response", "retrieved_contexts", "reference")}) for row in rows]
+
+    async def evaluate_pending():
+        slots = asyncio.Semaphore(workers)
+
+        async def evaluate_one(metric, row, sample):
+            async with slots:
+                if daily_quota_exhausted:
+                    return
+                try:
+                    value = float(await metric.single_turn_ascore(sample, timeout=config.timeout))
+                except Exception as error:
+                    print(f"{row['case']['id']} {metric.name}: {type(error).__name__}", flush=True)
+                    return
+                if isfinite(value):
+                    row.setdefault("ragas", {})[metric.name] = value
+                    save_json(progress_path, run)
+                    done = sum(len(row.get("ragas", {})) for row in rows)
+                    print(f"Saved {done}/{len(rows) * len(metrics)} Ragas scores.", flush=True)
+
+        try:
+            for _attempt in range(2):
+                jobs = [evaluate_one(metric, row, sample) for row, sample in zip(rows, samples, strict=True)
+                        for metric in metrics if metric.name not in row.get("ragas", {})]
+                if not jobs:
+                    return
+                await asyncio.gather(*jobs)
+                if daily_quota_exhausted:
+                    return
+        finally:
+            if "http_async_client" in judge_options:
+                await judge_options["http_async_client"].aclose()
+
+    asyncio.run(evaluate_pending())
+
+    if any(len(row.get("ragas", {})) != len(METRIC_NAMES) for row in rows):
+        if daily_quota_exhausted:
+            raise RuntimeError("Judge daily quota reached. Use --from-capture after the quota resets.")
+        raise RuntimeError("Ragas did not return all scores. Repeat with --from-capture to resume judging.")
 
 
 def save_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    temporary = path.with_suffix(path.suffix + ".tmp")
+    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+    temporary.replace(path)
 
 
 def main():
@@ -152,7 +270,14 @@ def main():
     input_group.add_argument("--from-capture", type=Path, help="Score a previous run without querying RAG again")
     parser.add_argument("--output", type=Path, default=ROOT / "results.json")
     parser.add_argument("--judge-model", help="Model ID on the configured API; defaults to the RAG model")
+    parser.add_argument("--resume", action="store_true", help="Resume answer collection from the output's capture")
+    parser.add_argument("--judge-workers", type=int, default=2, help="Concurrent Ragas scoring jobs")
+    parser.add_argument("--judge-requests-per-minute", type=int, help="Pace requests for rate-limited judge APIs")
     args = parser.parse_args()
+    if args.judge_workers < 1:
+        parser.error("--judge-workers must be positive.")
+    if args.judge_requests_per_minute is not None and args.judge_requests_per_minute < 1:
+        parser.error("--judge-requests-per-minute must be positive.")
     settings = load_settings()
     key, model, url = (settings[name] for name in ("MISTRAL_API_KEY", "MISTRAL_MODEL", "MISTRAL_BASE_URL"))
     if not key or key.lower() == "mock" or not model or not url:
@@ -161,6 +286,8 @@ def main():
 
     if args.from_capture:
         run = json.loads(args.from_capture.read_text(encoding="utf-8"))
+        if len(run["rows"]) != run.get("case_count", len(run["rows"])):
+            parser.error("The capture is incomplete. Resume answer collection before scoring.")
         if run["embedding_model"] != settings["EMBEDDING_MODEL"]:
             parser.error("The configured embedding model does not match the capture.")
         from fastembed import TextEmbedding
@@ -182,14 +309,29 @@ def main():
             run = dict(created_at=datetime.now().astimezone().isoformat(timespec="seconds"),
                        generation_model=model, embedding_model=settings["EMBEDDING_MODEL"],
                        top_k=settings["TOP_K"], index_points=retriever.client.count(retriever.collection, exact=True).count,
-                       rows=collect(cases, retriever, llm, settings))
+                       case_count=len(cases), rows=[])
+            capture_path = args.output.with_suffix(".capture.json")
+            if args.resume:
+                previous = json.loads(capture_path.read_text(encoding="utf-8"))
+                for field in ("generation_model", "embedding_model", "top_k", "index_points", "case_count"):
+                    if previous.get(field) != run[field]:
+                        parser.error(f"Cannot resume: {field} differs from the capture.")
+                completed = [row["case"] for row in previous["rows"]]
+                if completed != cases[:len(completed)]:
+                    parser.error("Cannot resume: completed cases differ from the dataset.")
+                run = previous
+
+            def checkpoint(row):
+                run["rows"].append(row)
+                save_json(capture_path, run)
+
+            collect(cases[len(run["rows"]):], retriever, llm, settings, on_row=checkpoint)
             embedding_model = retriever.model
         finally:
             retriever.close()
-        save_json(args.output.with_suffix(".capture.json"), run)
 
-    score(run["rows"], settings, judge_model, embedding_model)
-    run.update(judge_model=judge_model, ragas_version=version("ragas"))
+    score(run, settings, judge_model, embedding_model,
+          args.output.with_suffix(".scoring.json"), args.judge_workers, args.judge_requests_per_minute)
     save_json(args.output, run)
     print(f"Scored {len(run['rows'])} questions. Saved {args.output}")
 

@@ -3,6 +3,7 @@
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import numpy as np
@@ -10,10 +11,31 @@ from qdrant_client import QdrantClient, models
 
 from src.config import load_settings
 from src.contracts import ProjectError
-from src.database.retriever import create_retriever
+from src.database.retriever import _item_hints, _rerank, create_retriever
 
 
 class RetrieverTests(unittest.TestCase):
+    def test_expands_plural_item_alias_with_word_boundaries(self):
+        self.assertEqual(_item_hints('How fast are red transport belts?'),
+                         (('fast transport belt',), ''))
+        self.assertEqual(_item_hints('How do I craft green circuits?'),
+                         (('electronic circuit',), 'electronic circuit'))
+        self.assertEqual(_item_hints('How to craft a red beltway?'), ((), 'red beltway'))
+
+    def test_promotes_the_recipe_output_only_for_crafting(self):
+        acid = SimpleNamespace(score=0.85, payload={
+            'title': 'Sulfuric acid', 'text': 'Sulfuric acid is used for batteries.',
+        })
+        battery = SimpleNamespace(score=0.81, payload={
+            'title': 'Battery', 'text': 'Recipe: 4 Time + 20 Sulfuric acid → 1 Battery',
+        })
+        for question, expected in (
+            ('How much sulfuric acid is used to make one battery?', battery),
+            ('Where is sulfuric acid used?', acid),
+        ):
+            aliases, target = _item_hints(question)
+            self.assertIs(_rerank(question, [acid, battery], aliases, target)[0], expected)
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
