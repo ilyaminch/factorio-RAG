@@ -18,7 +18,17 @@ python -m analytics.compare_retrieval --dataset analytics/cases-holdout.json --o
 
 ## Live RAGAS report
 
-The current workbook contains all 20 responses and 80 retrieved chunks from the new search using `deepseek/deepseek-v4.1-flash:free` through Sandbase. The daily quota interrupted judging after 61 of 100 scores. Blank score cells are pending, and incomplete metrics have no reported mean. The `Historical` sheets preserve the completed earlier ten-question run on 3,285 chunks.
+The current workbook contains the completed 20-question run on the 3,271-chunk index. It records all 20 answers, 80 retrieved chunks and 100 RAGAS scores. Both generation and judging used `deepseek/deepseek-v4.1-flash:free` through Sandbase. The `Historical` sheets preserve the earlier ten-question run on 3,285 chunks.
+
+| RAGAS metric | Mean |
+| --- | ---: |
+| Faithfulness | 0.933 |
+| Answer Relevancy | 0.968 |
+| Context Precision with Reference | 0.853 |
+| Context Recall | 0.975 |
+| Factual Correctness | 0.334 |
+
+Using the actual search queries from the live run, Recall@4 was 0.8125, Precision@4 was 0.4000, and MRR@4 was 0.7250. Context Recall measures coverage of reference claims, while Recall@4 here measures exact annotated chunk IDs.
 
 The script calls the same RAG service as the Streamlit app. It sends the original user question and any earlier turn to the chain. For the follow-up, Ragas compares the answer to the annotated standalone question. The actual rewritten query is saved separately so it can be checked.
 
