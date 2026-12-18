@@ -9,6 +9,7 @@ from importlib.metadata import version
 from math import isfinite
 from pathlib import Path
 from time import monotonic, sleep
+from urllib.parse import urlsplit
 
 from src.config import load_settings
 from src.rag.service import answer
@@ -134,7 +135,7 @@ def collect(cases, retriever, llm, settings, on_row=None):
 
 
 def score(run, settings, judge_model, embedding_model, progress_path, workers, requests_per_minute,
-          metric_names=METRIC_NAMES):
+          metric_names=METRIC_NAMES, *, allow_partial=False):
     import httpx
     from langchain_core.embeddings import Embeddings
     from langchain_openai import ChatOpenAI
@@ -153,6 +154,29 @@ def score(run, settings, judge_model, embedding_model, progress_path, workers, r
 
         def embed_query(self, text):
             return self.embed_documents([text])[0]
+
+    local_schemas = {}
+
+    class LocalChatOpenAI(ChatOpenAI):
+        async def agenerate_prompt(self, prompts, stop=None, callbacks=None, **kwargs):
+            if len(prompts) == 1:
+                # Match the schema of this prompt, including when Ragas calls a repair prompt.
+                signature = prompts[0].to_string().partition("as specified in JSON Schema:\n")[2]
+                schema = local_schemas.get(signature.partition("\n")[0])
+                if schema is not None:
+                    kwargs["response_format"] = {
+                        "type": "json_schema",
+                        "json_schema": {"name": schema["title"], "schema": schema},
+                    }
+            # LM Studio returns one choice per request.
+            n = kwargs.pop("n", self.n) or 1
+            generate = super().agenerate_prompt
+            result = await generate(prompts, stop=stop, callbacks=callbacks, n=1, **kwargs)
+            for _ in range(n - 1):
+                extra = await generate(prompts, stop=stop, callbacks=callbacks, n=1, **kwargs)
+                for choices, extra_choices in zip(result.generations, extra.generations, strict=True):
+                    choices.extend(extra_choices)
+            return result
 
     judge_options = {}
     daily_quota_exhausted = False
@@ -193,29 +217,32 @@ def score(run, settings, judge_model, embedding_model, progress_path, workers, r
             event_hooks={"request": [pace_request], "response": [respect_rate_limit]},
         )
 
-    judge = LangchainLLMWrapper(ChatOpenAI(api_key=settings["MISTRAL_API_KEY"],
-                                          model=judge_model, base_url=settings["MISTRAL_BASE_URL"],
-                                          temperature=0, timeout=settings["LLM_TIMEOUT_SECONDS"], max_retries=1,
-                                          **judge_options))
+    base_url = settings["MISTRAL_BASE_URL"]
+    local_api = urlsplit(base_url).hostname in {"localhost", "127.0.0.1", "::1"}
+    chat_model = LocalChatOpenAI if local_api else ChatOpenAI
+    judge_settings = dict(api_key=settings["MISTRAL_API_KEY"], model=judge_model, base_url=base_url,
+                          temperature=0, timeout=settings["LLM_TIMEOUT_SECONDS"], max_retries=1,
+                          **judge_options)
+    judge = LangchainLLMWrapper(chat_model(**judge_settings))
+    recall = LLMContextRecall(llm=judge)
+    faithfulness = Faithfulness(llm=judge)
+    factual_correctness = FactualCorrectness(llm=judge)
+    if local_api:
+        for prompt in (recall.context_recall_prompt, faithfulness.nli_statements_prompt,
+                       factual_correctness.nli_prompt):
+            schema = prompt.output_model.model_json_schema()
+            local_schemas[str(schema)] = schema
     rows = run["rows"]
     versions = {"judge_model": judge_model, "ragas_version": version("ragas")}
     if progress_path.exists():
         progress = json.loads(progress_path.read_text(encoding="utf-8"))
-        if any(progress.get(k) != run[k] for k in ("created_at", "generation_model", "embedding_model")) or any(
-            progress.get(k) != value for k, value in versions.items()
-        ):
-            raise ValueError("Scoring checkpoint belongs to a different run. Use a new output path.")
-        for row, previous in zip(rows, progress["rows"], strict=True):
-            if row["case"] != previous["case"] or row["response"] != previous["response"]:
-                raise ValueError("Scoring checkpoint does not match the captured answers.")
-            if "ragas" in previous and set(previous["ragas"]) <= set(metric_names):
-                row["ragas"] = previous["ragas"]
+        restore_scores(run, progress, versions, metric_names)
     run.update(versions)
 
-    metrics = [Faithfulness(llm=judge),
+    metrics = [faithfulness,
                AnswerRelevancy(llm=judge, embeddings=LangchainEmbeddingsWrapper(QuestionEmbeddings())),
-               LLMContextPrecisionWithReference(llm=judge), LLMContextRecall(llm=judge),
-               FactualCorrectness(llm=judge)]
+               LLMContextPrecisionWithReference(llm=judge), recall,
+               factual_correctness]
     metrics = [metric for metric in metrics if metric.name in metric_names]
     config = RunConfig(timeout=600, max_workers=workers, max_retries=2)
     for metric in metrics:
@@ -235,6 +262,8 @@ def score(run, settings, judge_model, embedding_model, progress_path, workers, r
                 except Exception as error:
                     status = getattr(error, "status_code", None)
                     details = f"HTTP {status}" if isinstance(status, int) else type(error).__name__
+                    if local_api and "ParserException" in details and str(error).strip():
+                        details += f": {str(error).splitlines()[0][:240]}"
                     print(f"{row['case']['id']} {metric.name}: {details}", flush=True)
                     return
                 if isfinite(value):
@@ -258,10 +287,44 @@ def score(run, settings, judge_model, embedding_model, progress_path, workers, r
 
     asyncio.run(evaluate_pending())
 
-    if any(set(row.get("ragas", {})) != set(metric_names) for row in rows):
+    if not allow_partial and any(set(row.get("ragas", {})) != set(metric_names) for row in rows):
         if daily_quota_exhausted:
             raise RuntimeError("Judge daily quota reached. Use --from-capture after the quota resets.")
         raise RuntimeError("Ragas did not return all scores. Repeat with --from-capture to resume judging.")
+
+    if allow_partial:
+        summarize_scores(run, metric_names)
+
+
+def restore_scores(run, progress, versions, metric_names):
+    if any(progress.get(k) != run[k] for k in ("created_at", "generation_model", "embedding_model")) or any(
+        progress.get(k) != value for k, value in versions.items()
+    ):
+        raise ValueError("Scoring checkpoint belongs to a different run. Use a new output path.")
+    for row, previous in zip(run["rows"], progress["rows"], strict=True):
+        if row["case"] != previous["case"] or row["response"] != previous["response"]:
+            raise ValueError("Scoring checkpoint does not match the captured answers.")
+        if "ragas" in previous and set(previous["ragas"]) <= set(metric_names):
+            row["ragas"] = previous["ragas"]
+
+
+def summarize_scores(run, metric_names):
+    rows = run["rows"]
+    summary = {}
+    for name in metric_names:
+        values = []
+        missing_cases = []
+        for row in rows:
+            value = row.get("ragas", {}).get(name)
+            if value is None:
+                missing_cases.append(row["case"]["id"])
+            else:
+                values.append(value)
+        mean = sum(values) / len(values) if values else None
+        summary[name] = dict(mean=mean, scored=len(values), total=len(rows), missing_cases=missing_cases)
+        display_mean = f"{mean:.4f}" if mean is not None else "N/A"
+        print(f"{name}: {display_mean} ({len(values)}/{len(rows)} scored)")
+    run["ragas_summary"] = summary
 
 
 def save_json(path, data):
@@ -281,7 +344,26 @@ def main():
     parser.add_argument("--resume", action="store_true", help="Resume answer collection from the output's capture")
     parser.add_argument("--judge-workers", type=int, default=2, help="Concurrent Ragas scoring jobs")
     parser.add_argument("--judge-requests-per-minute", type=int, help="Pace requests for rate-limited judge APIs")
+    parser.add_argument("--allow-partial", action="store_true",
+                        help="Save available scores and per-metric coverage if judging is incomplete")
+    parser.add_argument("--finalize-only", action="store_true",
+                        help="Build the final JSON from a capture and its scoring checkpoint without judging")
     args = parser.parse_args()
+    progress_path = args.output.with_suffix(".scoring.json")
+    if args.finalize_only:
+        if args.from_capture is None:
+            parser.error("--finalize-only requires --from-capture.")
+        if not progress_path.is_file():
+            parser.error(f"Scoring checkpoint not found: {progress_path}")
+        run = json.loads(args.from_capture.read_text(encoding="utf-8"))
+        progress = json.loads(progress_path.read_text(encoding="utf-8"))
+        versions = {key: progress[key] for key in ("judge_model", "ragas_version")}
+        restore_scores(run, progress, versions, METRIC_NAMES)
+        run.update(versions)
+        summarize_scores(run, METRIC_NAMES)
+        save_json(args.output, run)
+        print(f"Saved {args.output}")
+        return
     if args.judge_workers < 1:
         parser.error("--judge-workers must be positive.")
     if args.judge_requests_per_minute is not None and args.judge_requests_per_minute < 1:
@@ -339,7 +421,8 @@ def main():
             retriever.close()
 
     score(run, settings, judge_model, embedding_model,
-          args.output.with_suffix(".scoring.json"), args.judge_workers, args.judge_requests_per_minute)
+          progress_path, args.judge_workers, args.judge_requests_per_minute,
+          allow_partial=args.allow_partial)
     save_json(args.output, run)
     print(f"Scored {len(run['rows'])} questions. Saved {args.output}")
 
