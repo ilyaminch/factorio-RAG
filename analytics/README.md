@@ -48,3 +48,36 @@ python -m analytics.evaluate --dataset analytics/cases.json --output data/ragas-
 The script accepts a workbook with a `Gold set` sheet or the JSON annotations. It saves each answer in the capture as it is collected. If collection stops, add `--resume` to the same command. To resume judging without regenerating answers, use `--from-capture data/ragas-results.capture.json` with the same output path and judge. The scorer reuses saved metrics. Use `--judge-requests-per-minute` to pace requests to rate-limited providers. The final JSON includes the scores and contexts.
 
 The generation model is also the default judge. If a separate judge is available at the same endpoint, select it with `--judge-model`.
+
+## Relevance audit
+
+The audit reviewed the union of the frozen top-four results from both search versions. For the original 20 questions it also included the captured live results. The review retained the original labels and added 16 supported question–chunk pairs across the 20 original and 12 holdout questions. [Relevance decisions](relevance-audit.json)
+
+| Set | Precision@4 before → after, original labels | Precision@4 before → after, audited labels |
+| --- | ---: | ---: |
+| Original 20 | 35.00% → 40.00% | 46.25% → 55.00% |
+| Holdout 12 | 18.75% → 33.33% | 27.08% → 41.67% |
+
+These are pooled judgments, limited to the inspected candidates. The original workbook scores remain available alongside the audit.
+
+```powershell
+python -m analytics.compare_retrieval --output data/item-hints-original.json
+python -m analytics.compare_retrieval --dataset analytics/cases-holdout.json --output data/item-hints-holdout.json
+python -m analytics.rescore_relevance
+```
+
+The rescore command also reads `data/ragas-item-hints.json` from the saved 20-question live run.
+
+
+## Independent factual audit
+
+The factual audit selects the 11 original zero scores and uses the exact saved answers and references. The workbook keeps both judges' scores and manual observations side by side. These 11 cases were selected for review, so their mean is not a replacement for the original 20-question mean.
+
+```powershell
+python -m analytics.rejudge_zeroes --source data/ragas-item-hints.json --output data/factual-rejudge-gpt.json --judge-model gpt-6-luna
+```
+
+The command uses the configured judge API and resumes its own scoring checkpoint on retry.
+
+
+The completed recheck used `gpt-6-luna`. It moved 3 of 11 scores above zero (Q02: 0.17, Q14: 1.00, Q20: 0.50). The mean on this selected subset was 0.152. An extra Q14 diagnostic with the same model returned 0.00 because the entailment checks differed by direction; it is noted in the workbook and excluded from the official recheck score. The original RAGAS scores and averages are preserved.

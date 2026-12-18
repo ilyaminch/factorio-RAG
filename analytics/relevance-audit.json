@@ -1,0 +1,433 @@
+{
+  "policy": "Keep original labels. Add only pooled chunks that directly support the requested fact(s), including a clear calculation from facts contained in one chunk. Count distinct IDs consistently, including overlapping copies. Omission from the pool is not a negative claim.",
+  "cases": {
+    "Q01": {
+      "pool_chunk_ids": [
+        "5b63e041-7206-5546-91b1-83b6219609f2",
+        "70248cba-98a8-5a66-9bab-5640e5e72e2e",
+        "70c60922-6e34-5b69-9599-d50f3c0eb388",
+        "8566d5f6-1428-5f28-af37-0e5e90ae9a16",
+        "91ca0cb4-e8c8-5516-a18f-c5440b36008d"
+      ],
+      "added_gold": [
+        {
+          "chunk_id": "8566d5f6-1428-5f28-af37-0e5e90ae9a16",
+          "title": "Steel plate",
+          "section": "Characteristics / Space Age mod",
+          "url": "https://wiki.factorio.com/Steel_plate",
+          "reason": "Space Age steel recipe explicitly converts five iron plates to one steel plate."
+        },
+        {
+          "chunk_id": "91ca0cb4-e8c8-5516-a18f-c5440b36008d",
+          "title": "Steel plate",
+          "section": "Introduction",
+          "url": "https://wiki.factorio.com/Steel_plate",
+          "reason": "Introduction states smelting iron plates again and a 5:1 ratio."
+        }
+      ]
+    },
+    "Q02": {
+      "pool_chunk_ids": [
+        "13aa6474-4335-5e8c-ac3e-8a7e92195ca6",
+        "319710ef-568f-5361-9f84-25275558ae43",
+        "3317f2b8-51dc-5a26-b114-a4a3fdd31bc2",
+        "6a843ef7-d94d-555b-9ed5-42cfa6b624a1",
+        "b58c4521-7865-5842-8382-d08adffcadc7",
+        "bea1b391-3fa0-5096-84c9-c025525b62bc"
+      ],
+      "added_gold": [
+        {
+          "chunk_id": "13aa6474-4335-5e8c-ac3e-8a7e92195ca6",
+          "title": "Transport belts/Physics",
+          "section": "Belt properties",
+          "url": "https://wiki.factorio.com/Transport_belts/Physics#Belt_properties",
+          "reason": "Physics passage explicitly gives 15 items per second across both lanes of a basic belt."
+        },
+        {
+          "chunk_id": "3317f2b8-51dc-5a26-b114-a4a3fdd31bc2",
+          "title": "Transport belt",
+          "section": "Characteristics / Base game",
+          "url": "https://wiki.factorio.com/Transport_belt",
+          "reason": "Base-game transport belt characteristics give 15 items per second."
+        }
+      ]
+    },
+    "Q03": {
+      "pool_chunk_ids": [
+        "255920af-c8d6-55cc-8605-02754b2ad6c5",
+        "504aedcd-f7dd-5d89-8a51-ccd54c58363c",
+        "a9fd2081-8699-55a8-9a2b-73c241d0bdde",
+        "aaa4a1ef-bed4-5b28-bdd4-be865534a2ee"
+      ],
+      "added_gold": []
+    },
+    "Q04": {
+      "pool_chunk_ids": [
+        "047106af-bf28-5dc7-bd7b-874dcd11bffd",
+        "3da39e2a-2ba0-5fb0-96be-d743aa62779b",
+        "4ca428e1-424a-5c47-867b-a7a7a19ca63a",
+        "cd25e405-c004-5313-af1b-817f70c16119"
+      ],
+      "added_gold": []
+    },
+    "Q05": {
+      "pool_chunk_ids": [
+        "2eb2d12e-e0a4-5382-bcbc-ed0bf223c2e5",
+        "73b7b9fb-19a4-525b-a09e-61fb3fa1c525",
+        "d137825d-8f32-5cdb-a36f-1550a554be12",
+        "e6c8612f-1cda-5f2e-a0b6-269c1939f589"
+      ],
+      "added_gold": [
+        {
+          "chunk_id": "2eb2d12e-e0a4-5382-bcbc-ed0bf223c2e5",
+          "title": "Solar panel",
+          "section": "Notes",
+          "url": "https://wiki.factorio.com/Solar_panel#Notes",
+          "reason": "Notes explicitly state 42 kW average over a day on Nauvis at normal quality."
+        }
+      ]
+    },
+    "Q06": {
+      "pool_chunk_ids": [
+        "177371bb-2f80-5cb2-bbd6-04d08a46a752",
+        "5a174214-bfe3-5a70-bf29-16b246fa2e99",
+        "6ab8c000-7f67-5e7e-83bd-712b7e8903b1",
+        "9548c79d-54b8-52f7-9523-9b83f36b1d00"
+      ],
+      "added_gold": []
+    },
+    "Q07": {
+      "pool_chunk_ids": [
+        "12f1373f-e386-568c-ba3e-420790ec9e88",
+        "21a6e102-3e37-513f-9071-f280fc78b00e",
+        "5d974af4-54c1-5606-8927-bbbc4f43e167",
+        "7309c18c-a454-5fb0-a4bc-502e259e7e1a"
+      ],
+      "added_gold": []
+    },
+    "Q08": {
+      "pool_chunk_ids": [
+        "0cfda30e-72b0-5bab-b26d-ff8d16096e32",
+        "2d01088f-03cd-563b-a802-f35bc1505621",
+        "3b0af749-d700-5642-b227-33426c7dda4c",
+        "4323e79f-0d94-5036-b51a-17cc1bf83cd7"
+      ],
+      "added_gold": [
+        {
+          "chunk_id": "0cfda30e-72b0-5bab-b26d-ff8d16096e32",
+          "title": "Electric system",
+          "section": "Network mechanics / Storage / Steam tanks as power storage",
+          "url": "https://wiki.factorio.com/Electric_system#Steam_tanks_as_power_storage",
+          "reason": "Steam storage comparison explicitly uses 5 MJ per accumulator."
+        },
+        {
+          "chunk_id": "4323e79f-0d94-5036-b51a-17cc1bf83cd7",
+          "title": "Accumulator",
+          "section": "Introduction",
+          "url": "https://wiki.factorio.com/Accumulator",
+          "reason": "Accumulator introduction directly states 5 MJ capacity."
+        }
+      ]
+    },
+    "Q09": {
+      "pool_chunk_ids": [
+        "5b63e041-7206-5546-91b1-83b6219609f2",
+        "5c6f369a-4b0a-5f72-ac1c-dc253060ed5a",
+        "c606851e-d06d-54f4-b9c2-63dde5d75a08",
+        "f95c6dd8-6d7a-5a3f-9f51-ed788990850a"
+      ],
+      "added_gold": [
+        {
+          "chunk_id": "5b63e041-7206-5546-91b1-83b6219609f2",
+          "title": "Iron plate",
+          "section": "Introduction",
+          "url": "https://wiki.factorio.com/Iron_plate",
+          "reason": "Iron plate introduction explicitly says to smelt iron ore in a furnace."
+        }
+      ]
+    },
+    "Q10": {
+      "pool_chunk_ids": [
+        "255920af-c8d6-55cc-8605-02754b2ad6c5",
+        "aaa4a1ef-bed4-5b28-bdd4-be865534a2ee",
+        "cc6a244e-6161-5cbc-94e3-25404a8fe2a7",
+        "dd89f482-d8af-57a8-a51d-809062a14d0e"
+      ],
+      "added_gold": []
+    },
+    "Q11": {
+      "pool_chunk_ids": [
+        "49ebf040-c7eb-5375-9860-1ce219b3a1fa",
+        "4c9c08c0-60ac-5a28-ab14-c141fec3ad75",
+        "db7be677-af33-5566-8d87-9917a2c69d9e",
+        "ebc6d598-ea54-511b-afe6-cb4f8fdd81f0"
+      ],
+      "added_gold": []
+    },
+    "Q12": {
+      "pool_chunk_ids": [
+        "09c7b729-0110-59a8-ab40-7588c4dd31f0",
+        "11840d47-769c-52a4-840f-bc52a122e195",
+        "3ad2abce-8b00-5e7a-a164-0297eff335f7",
+        "ee6b3d45-4b02-5de0-8138-bcca2c8ec9b1"
+      ],
+      "added_gold": [
+        {
+          "chunk_id": "11840d47-769c-52a4-840f-bc52a122e195",
+          "title": "Electric mining drill",
+          "section": "Introduction",
+          "url": "https://wiki.factorio.com/Electric_mining_drill",
+          "reason": "Drill introduction directly states the 5 by 5 mining area."
+        }
+      ]
+    },
+    "Q13": {
+      "pool_chunk_ids": [
+        "25bfc385-c4f4-507c-8b2e-b143f9c34fe0",
+        "48b9ba03-80fb-5813-aec7-622b2d76012a",
+        "965bc817-884f-509a-9273-bc42b2884436",
+        "ecc7ef3f-333b-56e2-bc9c-9805a3e2be48"
+      ],
+      "added_gold": []
+    },
+    "Q14": {
+      "pool_chunk_ids": [
+        "26c32d7c-3fb8-5d67-8c18-067d0de1c769",
+        "b3d6b308-a0e9-5ebf-8f06-0839c4e7c46c",
+        "cc6a244e-6161-5cbc-94e3-25404a8fe2a7",
+        "e25c58cf-cb96-5a8c-9ad9-459bd8ffa9dc"
+      ],
+      "added_gold": []
+    },
+    "Q15": {
+      "pool_chunk_ids": [
+        "2851c1cc-05f6-5efc-8fd9-39d9f90612d2",
+        "301a80b8-5109-5bb1-a5e7-e23b5e4b1eeb",
+        "dc0f004a-236a-5641-8941-a7b868db749e",
+        "f52473fc-1e81-565e-a334-9f4c38d4b370"
+      ],
+      "added_gold": [
+        {
+          "chunk_id": "301a80b8-5109-5bb1-a5e7-e23b5e4b1eeb",
+          "title": "Storage tank",
+          "section": "Introduction",
+          "url": "https://wiki.factorio.com/Storage_tank",
+          "reason": "Storage tank introduction directly states the 25,000 fluid capacity."
+        }
+      ]
+    },
+    "Q16": {
+      "pool_chunk_ids": [
+        "3317f2b8-51dc-5a26-b114-a4a3fdd31bc2",
+        "684549cd-d167-5ea5-80a8-fd52ee2fe222",
+        "6a843ef7-d94d-555b-9ed5-42cfa6b624a1",
+        "7c53a0c4-afec-5384-a8f0-43db2240561b",
+        "8a04ac91-632e-536a-bd9d-b811186565c9",
+        "b58c4521-7865-5842-8382-d08adffcadc7",
+        "bea1b391-3fa0-5096-84c9-c025525b62bc"
+      ],
+      "added_gold": [
+        {
+          "chunk_id": "8a04ac91-632e-536a-bd9d-b811186565c9",
+          "title": "Fast transport belt",
+          "section": "Properties",
+          "url": "https://wiki.factorio.com/Fast_transport_belt#Properties",
+          "reason": "Fast transport belt properties explicitly give 30 items per game-second total."
+        },
+        {
+          "chunk_id": "6a843ef7-d94d-555b-9ed5-42cfa6b624a1",
+          "title": "Transport belts/Physics",
+          "section": "Belt properties",
+          "url": "https://wiki.factorio.com/Transport_belts/Physics#Belt_properties",
+          "reason": "This passage supplies density, two lanes and twice the base speed; 4 × 3.75 × 2 gives 30 items per second."
+        }
+      ]
+    },
+    "Q17": {
+      "pool_chunk_ids": [
+        "5deb2725-2d41-526b-90d3-5eba71f8ec19",
+        "6053bb9b-e74f-5265-bdd5-8fdd3836345f",
+        "86c24ced-227c-5095-b821-0893bb3ad969",
+        "b10fb66a-2766-5dfe-8fdb-9d750f9b978a",
+        "e2547237-134f-5684-8f7e-25a932e11a39",
+        "ff2ee577-c3c4-5f4b-a2fb-4582fa40aa14"
+      ],
+      "added_gold": []
+    },
+    "Q18": {
+      "pool_chunk_ids": [
+        "440ce0ba-dfe7-5c84-b306-3750b8bfde73",
+        "7825b68d-9583-5fa1-afa5-9fc6ea7f6990",
+        "cbb04f95-fe51-5c5f-828c-d61aa3895dd3",
+        "e82e972a-3b83-5c7d-bbe0-6229bdac01e9"
+      ],
+      "added_gold": []
+    },
+    "Q19": {
+      "pool_chunk_ids": [
+        "78a8beee-8222-5bd6-86bf-19fe6db2be17",
+        "89128bcc-1f7b-5c53-9253-70b53ab2dbc2",
+        "b5915a27-8511-56d1-8477-d8a4cf9d622f",
+        "dd8852a6-d5d0-5728-ac2d-12f21acb85ce"
+      ],
+      "added_gold": []
+    },
+    "Q20": {
+      "pool_chunk_ids": [
+        "2ffb6079-371f-56d2-9c3d-4a4e9a0fc0df",
+        "398cbe1c-4b6e-54d3-b280-b8ff984c9564",
+        "554f88b7-19f9-563e-8986-a0e3168a55c5",
+        "f52aab51-ea67-5d0b-bacb-a220e4daf9e1"
+      ],
+      "added_gold": []
+    },
+    "H01": {
+      "pool_chunk_ids": [
+        "6ceb8d11-929a-5e1c-b2c9-bc39812ba4ce",
+        "716fb099-508c-5405-9f94-c421cbe310ef",
+        "73fe00e6-234a-5a5e-a4d1-49a38422efe0",
+        "b65c8081-4b06-591f-b3aa-5f3a6f6df9fb",
+        "b958e0d5-2600-5bc3-a8d8-6fc41b24c1c4",
+        "c2061c4d-1091-56ff-9548-1fed41cb7a59"
+      ],
+      "added_gold": []
+    },
+    "H02": {
+      "pool_chunk_ids": [
+        "5cfc620f-f6a7-5498-9140-544aa9f292c8",
+        "677d3731-6e5d-584d-91a0-07ad7fba2227",
+        "6ceb8d11-929a-5e1c-b2c9-bc39812ba4ce",
+        "756bab23-d9d7-5ed9-8612-600fc47c53a3",
+        "8158e262-734f-529b-abfb-d622cce3e83b",
+        "b7543e8b-d266-54ac-ace4-9a927e9cae3e",
+        "e31d338c-ef38-5ad8-85e3-a2f5c00f1c25"
+      ],
+      "added_gold": []
+    },
+    "H03": {
+      "pool_chunk_ids": [
+        "12c1c3e9-2336-5b3f-a758-28f77679eec5",
+        "5acf5e44-9f66-5914-81e4-787a2cee8b9a",
+        "5ffebb44-90d7-5292-b1ff-af4bf5e44963",
+        "73005f81-8dfa-5be5-ad87-0aeb8662ce56",
+        "7e7aedab-eeeb-5da8-8e82-1a0484b312bf",
+        "86320eda-6c32-52db-8133-2d000e65209c"
+      ],
+      "added_gold": []
+    },
+    "H04": {
+      "pool_chunk_ids": [
+        "295a163e-9a03-518b-a318-92c28fd188ef",
+        "3addf6b6-446e-5aaa-a719-303aca74d589",
+        "e5a75cc0-d5d6-5a29-8cd4-8d8657be64d2",
+        "eb9f1614-93f9-5141-9d9f-31c47c24b354"
+      ],
+      "added_gold": []
+    },
+    "H05": {
+      "pool_chunk_ids": [
+        "707ffea5-cb4f-5bd5-bc1b-9d32128975bd",
+        "89128bcc-1f7b-5c53-9253-70b53ab2dbc2",
+        "b3125e49-2166-5fe6-a048-202e9c6001ff",
+        "e69f8d76-62aa-5abf-a7c6-e7ecba955e4f"
+      ],
+      "added_gold": []
+    },
+    "H06": {
+      "pool_chunk_ids": [
+        "047106af-bf28-5dc7-bd7b-874dcd11bffd",
+        "1f1f040d-1cf7-505b-8c2f-9806d88e3190",
+        "3da39e2a-2ba0-5fb0-96be-d743aa62779b",
+        "4ca428e1-424a-5c47-867b-a7a7a19ca63a"
+      ],
+      "added_gold": []
+    },
+    "H07": {
+      "pool_chunk_ids": [
+        "0d38f56e-dec2-54bd-9e66-9ca17c3d5ab2",
+        "61d1b5e3-b6d6-58f0-98a4-35135fa598e5",
+        "a25a8d8b-0e07-5a0b-935b-70d4983f5442",
+        "cd25e405-c004-5313-af1b-817f70c16119"
+      ],
+      "added_gold": []
+    },
+    "H08": {
+      "pool_chunk_ids": [
+        "707ffea5-cb4f-5bd5-bc1b-9d32128975bd",
+        "b3125e49-2166-5fe6-a048-202e9c6001ff",
+        "e69f8d76-62aa-5abf-a7c6-e7ecba955e4f",
+        "e719ac75-20bd-5b57-967a-27a00431d744"
+      ],
+      "added_gold": [
+        {
+          "chunk_id": "e69f8d76-62aa-5abf-a7c6-e7ecba955e4f",
+          "title": "Electric furnace",
+          "section": "Characteristics",
+          "url": "https://wiki.factorio.com/Electric_furnace",
+          "reason": "Electric furnace specifications state electric active consumption and electric drain."
+        }
+      ]
+    },
+    "H09": {
+      "pool_chunk_ids": [
+        "4323e79f-0d94-5036-b51a-17cc1bf83cd7",
+        "4fc2048e-acd3-5d2d-966e-53d60c1d902b",
+        "55839ea2-9d9b-56da-8ebe-b81e00d6140d",
+        "c5f98da6-98b3-598a-9321-3dda6d325fbd"
+      ],
+      "added_gold": [
+        {
+          "chunk_id": "4fc2048e-acd3-5d2d-966e-53d60c1d902b",
+          "title": "Accumulator",
+          "section": "Other uses / Isolation of Power Networks",
+          "url": "https://wiki.factorio.com/Accumulator#Isolation_of_Power_Networks",
+          "reason": "Isolation section states the maximum input/output rate is 300 kW."
+        },
+        {
+          "chunk_id": "55839ea2-9d9b-56da-8ebe-b81e00d6140d",
+          "title": "Accumulator",
+          "section": "Other uses / Isolation of Power Networks",
+          "url": "https://wiki.factorio.com/Accumulator#Isolation_of_Power_Networks",
+          "reason": "Overlapping indexed copy independently contains the same 300 kW input/output statement."
+        },
+        {
+          "chunk_id": "c5f98da6-98b3-598a-9321-3dda6d325fbd",
+          "title": "Accumulator",
+          "section": "Notes",
+          "url": "https://wiki.factorio.com/Accumulator#Notes",
+          "reason": "Accumulator notes directly give 300 kW maximum charge/discharge."
+        }
+      ]
+    },
+    "H10": {
+      "pool_chunk_ids": [
+        "2b6f49eb-7da0-5e34-bfd7-d99723c7292f",
+        "2ca33aa3-87fd-5c1c-90f4-7a695a50f45b",
+        "306089eb-a593-554c-a62e-2a04fb595f50",
+        "550a4dfd-5b95-54b7-a843-9f8e4cceee37",
+        "61b457e1-9665-51d8-84ed-cddb6517045b",
+        "76f7e9c7-10cd-5736-ab8c-54947453b34a",
+        "ba7fdfed-6c47-59ba-8f80-461d742b534c"
+      ],
+      "added_gold": []
+    },
+    "H11": {
+      "pool_chunk_ids": [
+        "047106af-bf28-5dc7-bd7b-874dcd11bffd",
+        "3da39e2a-2ba0-5fb0-96be-d743aa62779b",
+        "4ca428e1-424a-5c47-867b-a7a7a19ca63a",
+        "d75e02c2-3d4c-5c34-a09f-45b19d816edc"
+      ],
+      "added_gold": []
+    },
+    "H12": {
+      "pool_chunk_ids": [
+        "647b5e64-4b89-540c-a061-5b339feef828",
+        "ac7fce27-0837-57f8-8365-2373c7f4ef7c",
+        "c53091f8-b8ec-5204-8a50-d78def37330e",
+        "d2062972-388f-51df-8c94-b79fb59555ac"
+      ],
+      "added_gold": []
+    }
+  }
+}

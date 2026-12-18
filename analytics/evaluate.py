@@ -133,7 +133,8 @@ def collect(cases, retriever, llm, settings, on_row=None):
     return rows
 
 
-def score(run, settings, judge_model, embedding_model, progress_path, workers, requests_per_minute):
+def score(run, settings, judge_model, embedding_model, progress_path, workers, requests_per_minute,
+          metric_names=METRIC_NAMES):
     import httpx
     from langchain_core.embeddings import Embeddings
     from langchain_openai import ChatOpenAI
@@ -178,8 +179,12 @@ def score(run, settings, judge_model, embedding_model, progress_path, workers, r
                 if b"daily limit reached" in body:
                     daily_quota_exhausted = True
                     return
+            if response.status_code == 429 or (
+                response.status_code == 503 and "retry-after" in response.headers
+            ):
                 try:
-                    wait = max(60, float(response.headers.get("retry-after", "60")))
+                    wait = max(60 if response.status_code == 429 else 0,
+                               float(response.headers.get("retry-after", "60")))
                 except ValueError:
                     wait = 60
                 cooldown_until = max(cooldown_until, monotonic() + wait)
@@ -203,7 +208,7 @@ def score(run, settings, judge_model, embedding_model, progress_path, workers, r
         for row, previous in zip(rows, progress["rows"], strict=True):
             if row["case"] != previous["case"] or row["response"] != previous["response"]:
                 raise ValueError("Scoring checkpoint does not match the captured answers.")
-            if "ragas" in previous and set(previous["ragas"]) <= set(METRIC_NAMES):
+            if "ragas" in previous and set(previous["ragas"]) <= set(metric_names):
                 row["ragas"] = previous["ragas"]
     run.update(versions)
 
@@ -211,6 +216,7 @@ def score(run, settings, judge_model, embedding_model, progress_path, workers, r
                AnswerRelevancy(llm=judge, embeddings=LangchainEmbeddingsWrapper(QuestionEmbeddings())),
                LLMContextPrecisionWithReference(llm=judge), LLMContextRecall(llm=judge),
                FactualCorrectness(llm=judge)]
+    metrics = [metric for metric in metrics if metric.name in metric_names]
     config = RunConfig(timeout=600, max_workers=workers, max_retries=2)
     for metric in metrics:
         metric.init(config)
@@ -227,7 +233,9 @@ def score(run, settings, judge_model, embedding_model, progress_path, workers, r
                 try:
                     value = float(await metric.single_turn_ascore(sample, timeout=config.timeout))
                 except Exception as error:
-                    print(f"{row['case']['id']} {metric.name}: {type(error).__name__}", flush=True)
+                    status = getattr(error, "status_code", None)
+                    details = f"HTTP {status}" if isinstance(status, int) else type(error).__name__
+                    print(f"{row['case']['id']} {metric.name}: {details}", flush=True)
                     return
                 if isfinite(value):
                     row.setdefault("ragas", {})[metric.name] = value
@@ -250,7 +258,7 @@ def score(run, settings, judge_model, embedding_model, progress_path, workers, r
 
     asyncio.run(evaluate_pending())
 
-    if any(len(row.get("ragas", {})) != len(METRIC_NAMES) for row in rows):
+    if any(set(row.get("ragas", {})) != set(metric_names) for row in rows):
         if daily_quota_exhausted:
             raise RuntimeError("Judge daily quota reached. Use --from-capture after the quota resets.")
         raise RuntimeError("Ragas did not return all scores. Repeat with --from-capture to resume judging.")
